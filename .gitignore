@@ -1,0 +1,30 @@
+# Weights & large local outputs
+ckpt/
+ckpt-482b/
+models/
+outputs/
+*.safetensors
+*.bin
+*.pth
+*.pyt
+*.ckpt
+*.wav
+
+# Keep curated showcase media in assets/, ignore ad-hoc scratch media
+*.tmp.mp4
+scratch/
+
+# Python / build / logs
+.venv/
+pydeps/
+torch_ext/
+__pycache__/
+*.pyc
+*.log
+*.prof
+.DS_Store
+
+# Upstream checkout & local secrets
+third_party/
+.env
+*.local.env

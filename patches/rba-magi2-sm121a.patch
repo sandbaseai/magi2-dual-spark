@@ -1,0 +1,103 @@
+diff --git a/inference/backends/pro6000/sm120_attn_mhc.py b/inference/backends/pro6000/sm120_attn_mhc.py
+index b5607d0..88e47e8 100644
+--- a/inference/backends/pro6000/sm120_attn_mhc.py
++++ b/inference/backends/pro6000/sm120_attn_mhc.py
+@@ -277,10 +277,10 @@ def _get_sm120_ext(device: torch.device) -> Any:
+         build_dir.mkdir(parents=True, exist_ok=True)
+ 
+         inc_dirs = _discover_nvidia_include_dirs()
+-        base_cuda_flags = ["-O3", "-std=c++17", "--expt-relaxed-constexpr", "-lineinfo"]
++        base_cuda_flags = ["-O3", "-std=c++20", "--expt-relaxed-constexpr", "-lineinfo"]
+         flag_attempts = []
+-        if cap == (12, 0):
+-            flag_attempts.append(base_cuda_flags + ["-gencode=arch=compute_120a,code=sm_120a"])
++        if cap[0] == 12:
++            flag_attempts.append(base_cuda_flags + [f"-gencode=arch=compute_{cap[0]}{cap[1]}a,code=sm_{cap[0]}{cap[1]}a"])
+         flag_attempts.append(base_cuda_flags)
+ 
+         mod_name = f"rba_sm120_w2_{tag}"
+@@ -293,7 +293,7 @@ def _get_sm120_ext(device: torch.device) -> Any:
+                         name=mod_name,
+                         sources=[str(_CU_PATH)],
+                         build_directory=str(build_dir),
+-                        extra_cflags=["-O3", "-std=c++17"],
++                        extra_cflags=["-O3", "-std=c++20"],
+                         extra_cuda_cflags=cuda_flags,
+                         extra_include_paths=inc_dirs,
+                         verbose=False,
+diff --git a/inference/backends/pro6000/sm120_moe_grouped.py b/inference/backends/pro6000/sm120_moe_grouped.py
+index 030fd95..70ce27d 100644
+--- a/inference/backends/pro6000/sm120_moe_grouped.py
++++ b/inference/backends/pro6000/sm120_moe_grouped.py
+@@ -113,14 +113,14 @@ def get_sm120_moe_ext() -> Any:
+ 
+         base_cuda_flags = [
+             "-O3",
+-            "-std=c++17",
++            "-std=c++20",
+             "-U__CUDA_NO_HALF_OPERATORS__",
+             "-U__CUDA_NO_HALF_CONVERSIONS__",
+             "-U__CUDA_NO_BFLOAT16_CONVERSIONS__",
+         ]
+         flag_attempts = []
+-        if (major, minor) == (12, 0):
+-            flag_attempts.append(base_cuda_flags + ["-gencode=arch=compute_120a,code=sm_120a"])
++        if major == 12:
++            flag_attempts.append(base_cuda_flags + [f"-gencode=arch=compute_{major}{minor}a,code=sm_{major}{minor}a"])
+         flag_attempts.append(base_cuda_flags)
+ 
+         with open(lock_path, "w", encoding="utf-8") as lf:
+@@ -149,7 +149,7 @@ def get_sm120_moe_ext() -> Any:
+                                 name=ext_name,
+                                 sources=[str(KERNEL_CU_PATH)],
+                                 build_directory=str(build_dir),
+-                                extra_cflags=["-O3", "-std=c++17"],
++                                extra_cflags=["-O3", "-std=c++20"],
+                                 extra_cuda_cflags=cuda_flags,
+                                 extra_include_paths=inc_dirs,
+                                 verbose=False,
+diff --git a/inference/backends/pro6000/sm120_quant.py b/inference/backends/pro6000/sm120_quant.py
+index 065ac67..a9d3632 100644
+--- a/inference/backends/pro6000/sm120_quant.py
++++ b/inference/backends/pro6000/sm120_quant.py
+@@ -181,7 +181,7 @@ def _get_sm120_cuda_ext(device: Optional[torch.device] = None) -> Optional[Any]:
+             return None
+ 
+         src_hash = hashlib.sha256(cu_path.read_bytes()).hexdigest()[:10]
+-        mod_name = f"rba_sm120_qext_{src_hash}"
++        mod_name = f"rba_sm120_qext_{major}{minor}_{src_hash}"
+         ext_root = Path(os.environ.get("TORCH_EXTENSIONS_DIR", tempfile.gettempdir()))
+         build_dir = ext_root / f"{mod_name}_u{os.getuid()}"
+         build_dir.mkdir(parents=True, exist_ok=True)
+@@ -198,12 +198,12 @@ def _get_sm120_cuda_ext(device: Optional[torch.device] = None) -> Optional[Any]:
+                     name=mod_name,
+                     sources=[str(cu_path)],
+                     build_directory=str(build_dir),
+-                    extra_cflags=["-O3", "-std=c++17"],
++                    extra_cflags=["-O3", "-std=c++20"],
+                     extra_cuda_cflags=[
+                         "-O3",
+                         "--use_fast_math",
+-                        "-std=c++17",
+-                        "-gencode=arch=compute_120a,code=sm_120a",
++                        "-std=c++20",
++                        f"-gencode=arch=compute_{major}{minor}a,code=sm_{major}{minor}a",
+                     ],
+                     extra_include_paths=inc_dirs,
+                     verbose=False,
+diff --git a/inference/model/magi2.py b/inference/model/magi2.py
+index 2bc4528..9831697 100644
+--- a/inference/model/magi2.py
++++ b/inference/model/magi2.py
+@@ -24,7 +24,10 @@ from typing import Optional
+ 
+ import torch
+ import torch.nn.functional as F
+-from flash_attn import flash_attn_func
++try:
++    from flash_attn import flash_attn_func
++except ImportError:
++    flash_attn_func = None
+ 
+ try:
+     from flash_attn_interface import flash_attn_func as flash_attn_sm90

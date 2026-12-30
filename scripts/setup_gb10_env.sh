@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Reproducible setup script for NVIDIA DGX Spark (GB10 sm_121a) nodes.
+# Run on BOTH Spark nodes before launching dual-node inference.
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+PIP_BIN="${PIP_BIN:-pip}"
+RBA_DIR="$REPO_DIR/third_party/RBA-MAGI-2"
+PYDEPS_DIR="$REPO_DIR/pydeps"
+CKPT_ROOT="${MAGI2_CKPT_ROOT:-$REPO_DIR/ckpt-482b}"
+
+echo "[1/5] Cloning upstream DAGroup-PKU/RBA-MAGI-2 and applying Blackwell sm_121a + C++20 patch..."
+mkdir -p "$REPO_DIR/third_party" "$PYDEPS_DIR" "$PYDEPS_DIR/bin"
+if [ ! -d "$RBA_DIR/.git" ]; then
+  git clone https://github.com/DAGroup-PKU/RBA-MAGI-2.git "$RBA_DIR"
+fi
+git -C "$RBA_DIR" apply --check "$REPO_DIR/patches/rba-magi2-sm121a.patch" 2>/dev/null \
+  && git -C "$RBA_DIR" apply "$REPO_DIR/patches/rba-magi2-sm121a.patch" \
+  || echo "  (sm_121a patch already applied)"
+
+echo "[2/5] Installing isolated companion dependencies into $PYDEPS_DIR (keeps base torch/vllm intact)..."
+"$PIP_BIN" install --no-deps --upgrade --target "$PYDEPS_DIR" \
+  transformers==5.17.0 huggingface-hub==1.33.0 \
+  flash-linear-attention==0.6.2 diffusers soundfile imageio imageio-ffmpeg
+
+# Merge fla-core==0.6.2 (provides fla.ops.gated_delta_rule Triton kernels for Qwen3.5-27B!)
+"$PIP_BIN" install --no-deps --upgrade --target "$PYDEPS_DIR/_fla_core_tmp" fla-core==0.6.2
+cp -rn "$PYDEPS_DIR/_fla_core_tmp/fla/"* "$PYDEPS_DIR/fla/" 2>/dev/null || cp -r "$PYDEPS_DIR/_fla_core_tmp/fla/"* "$PYDEPS_DIR/fla/"
+rm -rf "$PYDEPS_DIR/_fla_core_tmp"
+
+echo "[3/5] Installing zero-build PyTorch SDPA flash_attn shim & ffmpeg symlink..."
+mkdir -p "$PYDEPS_DIR/flash_attn"
+cp "$REPO_DIR/src/magi2_dual_spark/flash_attn_shim.py" "$PYDEPS_DIR/flash_attn/__init__.py"
+
+FFMPEG_BIN=$("$PYTHON_BIN" -c "import sys; sys.path.insert(0, '$PYDEPS_DIR'); import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
+ln -sfn "$FFMPEG_BIN" "$PYDEPS_DIR/bin/ffmpeg"
+
+echo "[4/5] Linking checkpoint paths (if weights exist at $CKPT_ROOT)..."
+ln -sfn "$CKPT_ROOT" "$RBA_DIR/ckpt"
+if [ -f "$CKPT_ROOT/ear_vae/pretrained_weight/ear_vae_44k.pyt" ]; then
+  ln -sfn "$CKPT_ROOT/ear_vae/pretrained_weight/ear_vae_44k.pyt" "$CKPT_ROOT/ear_vae/ear_vae_44k.pyt"
+fi
+
+echo "[5/5] Verifying sm_121a native CUDA PTX kernels & fla.ops.gated_delta_rule..."
+PYTHONPATH="$REPO_DIR/src:$PYDEPS_DIR:$RBA_DIR" "$PYTHON_BIN" -c '
+import torch
+import fla.ops.gated_delta_rule as gdr
+from inference.backends.pro6000 import sm120_quant, sm120_moe_grouped, sm120_attn_mhc
+dev = torch.device("cuda:0")
+print("GPU:", torch.cuda.get_device_name(0), "cap:", torch.cuda.get_device_capability(0))
+print("fla.ops:", gdr.chunk_gated_delta_rule)
+assert sm120_quant._get_sm120_cuda_ext(dev) is not None, "sm120_quant compile failed"
+assert sm120_moe_grouped.get_sm120_moe_ext() is not None, "sm120_moe_grouped compile failed"
+assert sm120_attn_mhc._get_sm120_ext(dev) is not None, "sm120_attn_mhc compile failed"
+print("ALL 3 BLACKWELL sm_121a CUDA EXTENSIONS COMPILED & VERIFIED!")
+'
