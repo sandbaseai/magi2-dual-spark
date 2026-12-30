@@ -18,32 +18,32 @@
 
 All three clips below were generated in a **single warm `--batch-json` run** on `2× NVIDIA DGX Spark (GB10 sm_121a)` at **`1280×720 @ 12.5fps · 6.0s` + 44.1 kHz stereo audio** (`2-slice` native `sm_121a` NVFP4 + `SM121 AGY-Hybrid`, `16.68 min/clip`, **zero OOM, zero Swap**).
 
-### 1. Native Lip-Sync Dialogue + Hard Cut — *"482B Parameters. Two Desktop Boxes. Zero Cloud."*
+### 1. Slow-Mo Macro Splashes → Normal-Speed Lip-Sync Close-Up (`720p · 8.0s`)
 
 <div align="center">
 
-![720p Tokyo Neon Rain Lip-Sync Dialogue generated on 2x DGX Spark](assets/01_neon_rain_dialogue_720p.gif)
+![720p Slow-Motion Raindrop Umbrella & Shoe Splash into Normal-Speed Lip-Sync Dialogue](assets/01_neon_rain_dialogue_v2_720p.gif)
 
-**[Watch Full 720p MP4 with 44.1 kHz Stereo Lip-Sync Audio (`01_neon_rain_dialogue_720p.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/01_neon_rain_dialogue_720p.mp4)**  
-<sub>Single-pass hard cut from midnight Tokyo rain alley into shallow-DOF close-up with synchronized spoken English dialogue and rain-on-umbrella stereo foley (no added music).</sub>
+**[Watch Full 720p MP4 with 44.1 kHz Stereo Lip-Sync Audio (`01_neon_rain_dialogue_v2_720p.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.1/01_neon_rain_dialogue_v2_720p.mp4)**  
+<sub>Three-beat single-pass generation (`94,302` tokens): macro slow-mo raindrop crown splash on clear umbrella → hard cut to slow-mo leather shoe puddle splash → hard cut back to normal-speed close-up speaking *"Four hundred eighty-two billion parameters. Two desktop boxes. Zero cloud."* with exact lip-sync and rain foley.</sub>
 
 </div>
 
-### 2. Forge Sparks & Quench Steam Physics &nbsp;|&nbsp; 3. Solar Eclipse Hard-Cut Street Chase
+### 2. Forge Sparks & Quench Steam (`720p · 6.0s`) &nbsp;|&nbsp; 3. Arctic Glacier Calving (`720p · 6.0s`)
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="assets/02_blacksmith_quench_720p.gif" alt="720p Blacksmith Forge Sparks and Water Quench" width="100%" /><br/>
       <strong>2. Blacksmith Forge &amp; Cold-Water Quench (720p · 6.0s)</strong><br/>
-      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/02_blacksmith_quench_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
+      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.1/02_blacksmith_quench_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
       <sub>Two synced metallic hammer strikes with flying sparks → hard cut to red-hot blade cooling &amp; explosive steam hiss.</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/03_solar_eclipse_chase_720p.gif" alt="720p Solar Eclipse Hard Cut Street Chase" width="100%" /><br/>
-      <strong>3. Metropolitan Solar Eclipse &amp; Hard-Cut Chase (720p · 6.0s)</strong><br/>
-      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/03_solar_eclipse_chase_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
-      <sub>Low-angle skyscraper corona reflections + seismic rumble → hard cut to runner darting past braking delivery truck.</sub>
+      <img src="assets/03_glacier_calving_720p.gif" alt="720p Arctic Glacier Calving and Emerald Wave" width="100%" /><br/>
+      <strong>3. Arctic Glacier Calving &amp; Emerald Wave (720p · 6.0s)</strong><br/>
+      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.1/03_glacier_calving_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
+      <sub>100m turquoise glacier wall shearing into fjord with rifle-crack ice echoes → hard cut to towering translucent ocean wave surging toward camera.</sub>
     </td>
   </tr>
 </table>
@@ -79,7 +79,8 @@ Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LP
 | **`v2a` Diagnostic** (`2× Spark`, buffered I/O) | `540p` (`896×512`) · `5.2s` | 357.0s | 743.0s | 1,604.8s (26.75m) | — | ~45m | ~33m | `~1.5×` | Page-cache thrash baseline |
 | **`v2c` High-Precision (Default)** | **`540p` (`896×512`) · `5.2s`** | **17.3s** | **17.8s** | **391.9s** (**6.53m**, `24.5s/step`) | **10.7s** | **7.30 min** | **7.00 min** | **`9.29×`** | **SSIM `0.9187` / PSNR `26.96 dB`** (`90.5 GB` alloc) |
 | **`v2b` Max-Speed** (`--one-slice`) | **`540p` (`896×512`) · `5.2s`** | **15.3s** | **17.7s** | **373.8s** (**6.23m**, `23.4s/step`) | **12.7s** | **7.00 min** | **6.70 min** | **`9.69×`** | **SSIM `0.9105` / PSNR `26.94 dB`** (`90.5 GB` alloc) |
-| **`v2c` 720p Warm 3-Clip Batch** (`resident=10/36`) | **`720p` (`1280×720`) · `6.0s`** (`72,509` tok) | **17.3s** *(3 prompts total)* | **14.2s** *(loaded once)* | **1,000.7s/clip** (**16.68m**, `62.5s/step`) | **14.0s/clip** | **51.33 min** *(all 3 clips)* | **16.9 min/clip** | — | **`70.3 GB` alloc, `107/121 GiB` peak, `Swap: 0B`** |
+| **`v2c` 720p 6.0s** (`resident=8–10/36`) | **`720p` (`1280×720`) · `6.0s`** (`72,547` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **996.6–1,001s** (**16.6m**, `62.3s/step`) | **13.5–14.0s** | **~17.3 min** | **16.8 min** | — | **`63.5–70.3 GB` alloc, `Swap: 0B`** |
+| **`v2c` 720p 8.0s** (`resident=8/36`) | **`720p` (`1280×720`) · `8.0s`** (`94,302` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **1,433.7s** (**23.9m**, `89.6s/step`) | **19.5s** | **~24.7 min** | **24.2 min** | — | **`119/121 GiB` peak, `Swap: 0B`, zero OOM** |
 
 - Raw per-step timing telemetry is archived in [`benchmarks/`](benchmarks/).
 

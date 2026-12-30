@@ -1,14 +1,14 @@
 [
   {
-    "id": "01_neon_rain_dialogue",
-    "prompt": "6 seconds, 16:9 anamorphic cinema, 35mm Kodak Vision3 film grain. [Subject]: A confident young woman engineer in her late twenties with wet dark hair and a dark trench coat, holding a clear umbrella. [Setting]: A rain-drenched Tokyo neon alleyway at midnight, glowing cyan and warm amber shop signs reflected on wet black asphalt. [Beats]: 0-2.0s: Medium wide tracking shot walking through heavy falling rain as neon reflections ripple in puddles. 2.0-6.0s: Hard cut to an intimate shallow-depth-of-field close-up as she folds the umbrella, raindrops glistening on her face, looks straight into the lens with a confident smile, and speaks clearly. [Camera]: Smooth low tracking push-in, then crisp hard cut to eye-level slow push-in close-up. [Sound]: Heavy rain hammering on the clear umbrella and wet pavement, subtle neon electrical hum, distant muted city traffic. Starting at 2.1s she speaks at a crisp natural pace with exact lip-sync: \"Four hundred eighty-two billion parameters. Two desktop boxes. Zero cloud.\" No background music.",
+    "id": "01_neon_rain_dialogue_v2",
+    "prompt": "8 seconds, 16:9 anamorphic cinema, 35mm Kodak Vision3 film grain. [Subject]: A confident young woman engineer in her late twenties with wet dark hair, a dark trench coat, polished black leather shoes, and a clear umbrella. [Setting]: A rain-drenched Tokyo neon alleyway at midnight, glowing cyan and warm amber shop signs reflected on wet black asphalt. [Beats]: 0-1.8s: Extreme macro slow-motion shot of heavy raindrops striking the clear umbrella canopy, shattering into glowing cyan-and-amber backlit water splashes suspended in mid-air. 1.8-3.6s: Hard cut to a low-angle slow-motion close-up of her black leather shoe stepping firmly into a neon-lit puddle on dark wet asphalt, exploding a crisp crown of backlit water droplets outward in slow motion. 3.6-8.0s: Hard cut returning smoothly to normal speed, an intimate shallow-depth-of-field close-up pushing in on her face beneath the alley bokeh as raindrops glisten on her cheeks; she looks straight into the lens with a slight confident smile and speaks clearly. [Camera]: Macro slow-motion -> crisp hard cut to low-angle slow-motion -> hard cut to normal-speed eye-level slow push-in close-up. [Sound]: Deep resonant slow-motion raindrop impacts and crisp liquid splash ripples during 0-3.6s, then snapping to real-time heavy rain pattering on the umbrella and subtle neon hum. Starting at 3.9s she speaks in a natural clear voice with exact lip-sync: \"Four hundred eighty-two billion parameters. Two desktop boxes. Zero cloud.\" No background music.",
     "resolution": "720p",
     "aspect_ratio": "16:9",
     "fps": 12.5,
-    "seconds": 6.0,
+    "seconds": 8.0,
     "steps": 16,
-    "seed": 101,
-    "output": "outputs/showcase_720p/01_neon_rain_dialogue_720p.mp4"
+    "seed": 108,
+    "output": "outputs/showcase_720p/01_neon_rain_dialogue_v2_720p.mp4"
   },
   {
     "id": "02_blacksmith_quench",
@@ -22,14 +22,14 @@
     "output": "outputs/showcase_720p/02_blacksmith_quench_720p.mp4"
   },
   {
-    "id": "03_solar_eclipse_chase",
-    "prompt": "6 seconds, 16:9 anamorphic sci-fi cinema, realistic natural lighting, no CGI gloss. [Subject]: A sudden colossal black solar eclipse blazing with a fierce golden corona directly above dense metropolitan skyscrapers, and a lone courier in a dark jacket sprinting at street level. [Setting]: A crowded modern downtown canyon of glass and concrete towers transitioning abruptly from bright daylight into eerie cold twilight shadows. [Beats]: 0-3s: Dramatic extreme low-angle view looking straight up between towering city buildings as the dark eclipse snaps into totality overhead, plunging the glass facades into eerie twilight with shimmering golden corona light. 3-6s: Hard cut to frantic handheld street-level tracking shot as a runner darts across wet asphalt right in front of a heavy white delivery truck slamming its brakes with headlights flaring. [Camera]: Rising vertical tilt skyward, then sharp hard cut to urgent handheld street-level lateral tracking. [Sound]: Deep seismic resonant bass rumble rolling across the sky, sudden roaring wind rush through the canyon of buildings, then deafening screeching truck tires and air-brake hiss on the hard cut. No background music.",
+    "id": "03_glacier_calving",
+    "prompt": "6 seconds, 16:9 IMAX nature documentary cinematography, crisp cold polar daylight, ultra-detailed ice and water physics. [Subject]: A towering 100-meter turquoise-and-white Arctic glacier cliff shearing off and crashing into a dark glassy fjord sea. [Setting]: A vast snow-dusted Greenland fjord under crisp low silver-gold Arctic sunlight with scattered floating brash ice on calm deep-blue water. [Beats]: 0-2.8s: Dramatic wide waterline shot as deep jagged blue cracks tear open across the massive glacier face and a colossal skyscraper-sized slab of glacial ice shears free, plunging downward into the sea in billowing white ice mist. 2.8-6.0s: Hard cut to a tense low-angle boat-level shot as an enormous foaming white-and-turquoise tsunami wave of water and tumbling ice chunks erupts skyward and surges toward the camera with fine ocean spray glittering in sunlight. [Camera]: Steady wide documentary framing -> sharp hard cut to slightly swaying low-angle boat-level tracking shot. [Sound]: Sharp rifle-crack echoes of deep glacier ice fracturing, thunderous low-frequency avalanche roar, followed on the cut by a colossal booming ocean impact splash, crashing ice blocks, and fizzing glacial sea spray. No background music.",
     "resolution": "720p",
     "aspect_ratio": "16:9",
     "fps": 12.5,
     "seconds": 6.0,
     "steps": 16,
-    "seed": 303,
-    "output": "outputs/showcase_720p/03_solar_eclipse_chase_720p.mp4"
+    "seed": 309,
+    "output": "outputs/showcase_720p/03_glacier_calving_720p.mp4"
   }
 ]
