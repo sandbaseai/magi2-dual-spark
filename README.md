@@ -2,34 +2,62 @@
 
 # MAGI-2 Dual-Spark (482B NVFP4)
 
-**Sub-10-Minute Cold End-to-End Inference for Full-Size 482B `sand-ai/MAGI-2` (Video + 44.1 kHz Stereo Audio) on `2× NVIDIA DGX Spark (GB10 sm_121a)`**
+**Sub-10-Minute (540p) & Native 720p Full-Size 482B `sand-ai/MAGI-2` (Joint Video + 44.1 kHz Stereo Audio & Lip-Sync) on `2× NVIDIA DGX Spark (GB10 sm_121a)`**
 
 [![Built by SandBase](https://img.shields.io/badge/Built%20by-SandBase-F59E0B?style=flat-square)](https://www.sandbase.ai)
 [![Model](https://img.shields.io/badge/Model-MAGI--2%20482B%20NVFP4-10B981?style=flat-square)](https://huggingface.co/DAGroup-PKU/RBA-MAGI-2-NVFP4)
-[![Speedup](https://img.shields.io/badge/Cold%20End--to--End-7.00%20min%20(9.69x)-3B82F6?style=flat-square)](#bare-metal-benchmark-results)
+[![Speedup](https://img.shields.io/badge/540p%20Cold-7.00%20min%20(9.69x)-3B82F6?style=flat-square)](#bare-metal-benchmark-results)
+[![720p](https://img.shields.io/badge/720p%206s%20Warm-16.68%20min-8B5CF6?style=flat-square)](#top-demos--720p-cinema-showcase-482b-nvfp4-on-2-dgx-spark)
 [![License](https://img.shields.io/badge/License-Apache%202.0-slate?style=flat-square)](LICENSE)
 
 </div>
 
 ---
 
-## Top Demo — Full 482B MAGI-2 Generated on `2× DGX Spark` in `7m 18s` Cold
+## Top Demos — 720p Cinema Showcase (Full 482B NVFP4 on `2× DGX Spark`)
+
+All three clips below were generated in a **single warm `--batch-json` run** on `2× NVIDIA DGX Spark (GB10 sm_121a)` at **`1280×720 @ 12.5fps · 6.0s` + 44.1 kHz stereo audio** (`2-slice` native `sm_121a` NVFP4 + `SM121 AGY-Hybrid`, `16.68 min/clip`, **zero OOM, zero Swap**).
+
+### 1. Native Lip-Sync Dialogue + Hard Cut — *"482B Parameters. Two Desktop Boxes. Zero Cloud."*
 
 <div align="center">
 
-![MAGI-2 482B NVFP4 Red Fox Demo generated in 7m 18s cold on 2x DGX Spark](assets/demo_red_fox_7m18s.gif)
+![720p Tokyo Neon Rain Lip-Sync Dialogue generated on 2x DGX Spark](assets/01_neon_rain_dialogue_720p.gif)
 
-**Prompt (`seed=42`, `896×512 @ 12.5fps`, `5.2s`, 16 steps, CFG-free + 44.1 kHz stereo audio):**  
-*"A cinematic tracking shot of a red fox running across fresh sparkling snow at golden sunrise, tall pine trees in the background, crisp crunching footsteps in the snow and gentle morning wind."*
-
-| Watch with Full 44.1 kHz Stereo Audio | Description |
-|---|---|
-| **[Original Output Video (`demo_red_fox_7m18s.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.1.0/demo_red_fox_7m18s.mp4)** (`1.7 MB`) | Unedited `v2c` (2-slice FP4) output from `2× DGX Spark` — **`7.30 min` cold / `7.00 min` warm**, `SSIM 0.9187`, `44.1 kHz` stereo snow footsteps & morning wind |
-| **[5 Innovations + Live Demo Video (`magi2_optimization_showcase.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.1.0/magi2_optimization_showcase.mp4)** (`1080p`) | 16-second technical highlight reel of the 5 loading & compute optimizations (`67m 48s → 7m 00s`, `9.69×`) + embedded live 482B output |
+**[Watch Full 720p MP4 with 44.1 kHz Stereo Lip-Sync Audio (`01_neon_rain_dialogue_720p.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/01_neon_rain_dialogue_720p.mp4)**  
+<sub>Single-pass hard cut from midnight Tokyo rain alley into shallow-DOF close-up with synchronized spoken English dialogue and rain-on-umbrella stereo foley (no added music).</sub>
 
 </div>
 
-### Visual Parity Audit: `v1` Baseline (`67m 48s`) vs. `v2c` Dual-Spark (`7m 18s`, `9.29×` faster)
+### 2. Forge Sparks & Quench Steam Physics &nbsp;|&nbsp; 3. Solar Eclipse Hard-Cut Street Chase
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/02_blacksmith_quench_720p.gif" alt="720p Blacksmith Forge Sparks and Water Quench" width="100%" /><br/>
+      <strong>2. Blacksmith Forge &amp; Cold-Water Quench (720p · 6.0s)</strong><br/>
+      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/02_blacksmith_quench_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
+      <sub>Two synced metallic hammer strikes with flying sparks → hard cut to red-hot blade cooling &amp; explosive steam hiss.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/03_solar_eclipse_chase_720p.gif" alt="720p Solar Eclipse Hard Cut Street Chase" width="100%" /><br/>
+      <strong>3. Metropolitan Solar Eclipse &amp; Hard-Cut Chase (720p · 6.0s)</strong><br/>
+      <a href="https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.2.0/03_solar_eclipse_chase_720p.mp4"><strong>Watch 720p MP4 with Stereo Foley</strong></a><br/>
+      <sub>Low-angle skyscraper corona reflections + seismic rumble → hard cut to runner darting past braking delivery truck.</sub>
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+
+| More Media &amp; Technical Videos | Description |
+|---|---|
+| **[5 Loading &amp; Compute Innovations Video (`magi2_optimization_showcase.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.1.0/magi2_optimization_showcase.mp4)** (`1080p`) | 16-second technical breakdown of the 5 breakthroughs (`67m 48s → 7m 00s`, `9.69×`) + embedded 482B Red Fox demo |
+| **[540p Red Fox Baseline-Matched Demo (`demo_red_fox_7m18s.mp4`)](https://github.com/sandbaseai/magi2-dual-spark/releases/download/v0.1.0/demo_red_fox_7m18s.mp4)** (`7m 18s` cold) | Apples-to-apples `seed=42` clip used to audit **`SSIM = 0.9187` / `PSNR = 26.96 dB`** against the 67-minute `v1` baseline |
+
+</div>
+
+### Quantitative Visual Parity Audit (`540p`, `seed=42`): `v1` (`67m 48s`) vs. `v2c` (`7m 18s`, `9.29×` faster)
 
 <div align="center">
 
@@ -43,17 +71,17 @@
 
 ## Bare-Metal Benchmark Results
 
-Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LPDDR5X each)`** wired via a **0.5m QSFP56 200GbE ConnectX-7 passive DAC (Dual-Rail RoCEv2)**. Every run uses the identical prompt, `seed=42`, full `277.81 GiB` 482B NVFP4 weights, and 16 diffusion steps (zero pruning, zero distillation changes):
+Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LPDDR5X each)`** wired via a **0.5m QSFP56 200GbE ConnectX-7 passive DAC (Dual-Rail RoCEv2)**. Every run uses full `277.81 GiB` 482B NVFP4 weights and 16 diffusion steps (zero pruning, zero distillation changes):
 
-| Version | Hardware & Parallelism | Phase 1 Encode (`Qwen3.5-27B`, Cold) | Phase 2 Load (`482B`, Cold) | Phase 2 Denoise (16 Steps) | Phase 3 Decode (Video + Audio) | **Total Cold** | **Total Warm** | Cold Speedup | Quality vs. `v1` |
+| Version / Preset | Resolution &amp; Length | Phase 1 Encode (`Qwen3.5-27B`) | Phase 2 Load (`482B`) | Phase 2 Denoise (16 Steps) | Phase 3 Decode | **Total Cold** | **Total Warm** | Speedup vs. `v1` | Quality / Memory |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **`v1` Baseline** | `1× DGX Spark` (`SingleCardPro6000`) | ~540s (~9m) | 307.2s | ~3,120s (~52m) | ~60s | **67m 48s** (4,068s) | ~62m 40s | `1.00×` | Reference (`SSIM 1.000`) |
-| **`v2a` Diagnostic** | `2× DGX Spark` (`EP=2 + SP=2`, buffered I/O) | 357.0s | 743.0s | 1,604.8s (26.75m) | — | ~45m | ~33m | `~1.5×` | Page-cache thrash baseline |
-| **`v2c` High-Precision (Default)** | **`2× DGX Spark` (`EP=2 + SP=2`, 2-slice FP4)** | **17.3s** (`load 9.1s + enc 1.7s`) | **17.8s** (`88.8 GiB`) | **391.9s** (**6.53m**, avg `24.5s/step`) | **10.7s** | **7.30 min** (`438.0s`) | **7.00 min** (`419.9s`) | **`9.29×`** | **SSIM `0.9187` / PSNR `26.96 dB`** |
-| **`v2b` Max-Speed** | **`2× DGX Spark` (`EP=2 + SP=2`, 1-slice FP4)** | **15.3s** (`load 8.9s + enc 1.2s`) | **17.7s** (`88.8 GiB`) | **373.8s** (**6.23m**, avg `23.4s/step`) | **12.7s** | **7.00 min** (`419.7s`) | **6.70 min** (`401.7s`) | **`9.69×`** | **SSIM `0.9105` / PSNR `26.94 dB`** |
+| **`v1` Baseline** (`1× Spark`) | `540p` (`896×512`) · `5.2s` | ~540s (~9m) | 307.2s | ~3,120s (~52m) | ~60s | **67m 48s** | ~62m 40s | `1.00×` | Reference (`SSIM 1.000`) |
+| **`v2a` Diagnostic** (`2× Spark`, buffered I/O) | `540p` (`896×512`) · `5.2s` | 357.0s | 743.0s | 1,604.8s (26.75m) | — | ~45m | ~33m | `~1.5×` | Page-cache thrash baseline |
+| **`v2c` High-Precision (Default)** | **`540p` (`896×512`) · `5.2s`** | **17.3s** | **17.8s** | **391.9s** (**6.53m**, `24.5s/step`) | **10.7s** | **7.30 min** | **7.00 min** | **`9.29×`** | **SSIM `0.9187` / PSNR `26.96 dB`** (`90.5 GB` alloc) |
+| **`v2b` Max-Speed** (`--one-slice`) | **`540p` (`896×512`) · `5.2s`** | **15.3s** | **17.7s** | **373.8s** (**6.23m**, `23.4s/step`) | **12.7s** | **7.00 min** | **6.70 min** | **`9.69×`** | **SSIM `0.9105` / PSNR `26.94 dB`** (`90.5 GB` alloc) |
+| **`v2c` 720p Warm 3-Clip Batch** (`resident=10/36`) | **`720p` (`1280×720`) · `6.0s`** (`72,509` tok) | **17.3s** *(3 prompts total)* | **14.2s** *(loaded once)* | **1,000.7s/clip** (**16.68m**, `62.5s/step`) | **14.0s/clip** | **51.33 min** *(all 3 clips)* | **16.9 min/clip** | — | **`70.3 GB` alloc, `107/121 GiB` peak, `Swap: 0B`** |
 
-- **Thermal & Memory Envelope**: `90.5 GB` GPU allocation per Spark (`~114 / 121 GiB` peak unified RAM, **`Swap: 0B`** on Rank 0, zero OOM), **`~56.6 W`** per node at **`64°C`**.
-- Raw per-step timing logs are archived in [`benchmarks/v2c_cold_odirect_2slice_agy16.json`](benchmarks/v2c_cold_odirect_2slice_agy16.json) and [`benchmarks/v2b_cold_odirect_1slice_agy16.json`](benchmarks/v2b_cold_odirect_1slice_agy16.json).
+- Raw per-step timing telemetry is archived in [`benchmarks/`](benchmarks/).
 
 ---
 
@@ -67,23 +95,23 @@ Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LP
 
 1. **Zero-Copy 4-Thread `O_DIRECT` Straight into CUDA Pinned Ring Buffers (`8.76 GiB/s`, `42×` cold load speedup)**
    - On 121 GiB unified-memory GB10 nodes, buffered `safetensors` / page-cached I/O thrashes the Linux page cache and collapses NVMe throughput to `112 MB/s` (`743s` cold load).
-   - [`engine.py`](src/magi2_dual_spark/engine.py) uses 4-thread `os.preadv` with `O_DIRECT` directly into 4096-byte-aligned `cudaHostAlloc` pinned buffers (`data_ptr % 4096 == 0`) — zero `mmap/munmap` TLB shootdowns, zero CPU `memcpy` — plus **Layer-0 Early Prefetch** that pre-fills all 3 host ring slots while the GPU runs the 16 resident MoE layers.
-   - `88.8 GiB` Transformer cold load dropped from **`743s` → `14.4–17.8s`**.
+   - [`engine.py`](src/magi2_dual_spark/engine.py) uses 4-thread `os.preadv` with `O_DIRECT` directly into 4096-byte-aligned `cudaHostAlloc` pinned buffers (`data_ptr % 4096 == 0`) — zero `mmap/munmap` TLB shootdowns, zero CPU `memcpy` — plus **Layer-0 Early Prefetch** that pre-fills all 3 host ring slots while the GPU computes the resident MoE layers.
+   - `88.8 GiB` Transformer cold load dropped from **`743s` → `14.2–17.8s`**.
 
 2. **Cold Phase 1 `Qwen3.5-27B` Acceleration (`357s → 10.1–17.3s`, `21×–35×` speedup)**
-   - Replaced single-threaded `transformers.from_pretrained().to(device)` with our 4-thread Zero-Copy `O_DIRECT` shard loader (`55 GiB` loaded in **`8.94s`**) and wired `fla-core==0.6.2` Triton `chunk_gated_delta_rule` kernels (`1.20s` prompt encode).
+   - Replaced single-threaded `transformers.from_pretrained().to(device)` with our 4-thread Zero-Copy `O_DIRECT` shard loader (`55 GiB` loaded in **`8.9s`**) and wired `fla-core==0.6.2` Triton `chunk_gated_delta_rule` kernels (`1.2s` per prompt, **`11.35s` total for 3 prompts in batch mode**).
 
 3. **Native Blackwell `sm_121a` `mxf4nvf4` FP4 Tensor Core Grouped MoE (`3.8×–5.9×` MoE kernel speedup)**
    - Ported all 3 Blackwell `sm_120a` CUDA extensions (`sm120_quant`, `sm120_moe_grouped`, `sm120_attn_mhc`) to **`sm_121a` + C++20** ([`patches/rba-magi2-sm121a.patch`](patches/rba-magi2-sm121a.patch)).
    - Eliminated `single_pro6000.py`'s `864 GiB/step` BF16 dequantization (`262.7 ms/part`) via direct `mma.sync.aligned.kind::mxf4nvf4` execution:
-     - **2-slice residual NVFP4** (default): **`69.7 ms/part`** (`3.77×`, `0.99993` cosine vs BF16 — only +18s end-to-end!)
+     - **2-slice residual NVFP4** (default): **`69.7 ms/part`** (`3.77×`, `0.99993` cosine vs BF16 — only +18s end-to-end at 540p!)
      - **1-slice standard NVFP4** (`--one-slice`): **`44.7 ms/part`** (`5.88×`, `0.99301` cosine vs BF16)
 
 4. **Dual-Spark `EP=2 + Ulysses SP=2` over Dual-Rail 200GbE ConnectX-7 RoCEv2**
-   - Splits the 8 pre-partitioned MoE parts evenly across two Sparks (`part_0..3` on Rank 0, `part_4..7` on Rank 1 = `3.375 GiB/layer/node`), expanding resident MoE capacity `4×` (`4/36` → **`16/36` layers pinned in unified RAM**) while cutting per-node NVMe streaming in half and doubling FP4 Tensor Core throughput.
+   - Splits the 8 pre-partitioned MoE parts evenly across two Sparks (`part_0..3` on Rank 0, `part_4..7` on Rank 1 = `3.375 GiB/layer/node`), expanding resident MoE capacity `4×` (`4/36` → **`16/36` layers at 540p / `10/36` layers at 720p**) while cutting per-node NVMe streaming in half and doubling FP4 Tensor Core throughput.
 
 5. **SM121-Native `AGY-Hybrid` Sharded Video KV Step-Caching (`skip 8/16`, zero FA4 / `cache-dit` dependency)**
-   - Implemented `SM121ShardedKV` directly over `sm120_attn_mhc` (cuDNN 9.19 zero-copy GQA + PDL sinks), skipping 8/16 video diffusion blocks (`7.8–10.1s/step`) while preserving full 16-step audio generation and Log-SNR video residual correction (`SSIM = 0.9187`).
+   - Implemented `SM121ShardedKV` directly over `sm120_attn_mhc` (cuDNN 9.19 zero-copy GQA + PDL sinks), skipping 8/16 video diffusion blocks (`7.8s/step` at 540p, **`10.4s/step` at 720p**) while preserving full 16-step audio/lip-sync generation and Log-SNR video residual correction (`SSIM = 0.9187`).
 
 ---
 
@@ -91,14 +119,15 @@ Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LP
 
 ```text
 magi2-dual-spark/
-├── assets/                                   # Demo MP4, animated GIF previews, and 1080p innovations showcase
-├── benchmarks/                               # Verbatim per-step JSON telemetry (v2b 1-slice & v2c 2-slice)
+├── assets/                                   # 720p showcase MP4s/GIFs, 540p parity GIF, 1080p innovations showcase
+├── benchmarks/                               # Verbatim per-step JSON telemetry (540p v2b/v2c & 720p 3-clip batch)
 ├── patches/
 │   └── rba-magi2-sm121a.patch                # Blackwell sm_120a -> sm_121a + C++20 CUDA kernel port
 ├── scripts/
 │   ├── download_weights.py                   # Resumable multi-stream downloader for 482B NVFP4 + companions (~342 GB)
 │   ├── setup_gb10_env.sh                     # Reproducible GB10 node setup (patch, pydeps, fla-core, SDPA shim, self-test)
-│   ├── run_dual_spark.py                     # CLI entrypoint
+│   ├── run_dual_spark.py                     # CLI entrypoint (single prompt or --batch-json warm multi-clip mode)
+│   ├── showcase_720p_prompts.json            # Exact 3 director-script 720p prompts used for the top demos above
 │   └── launch_dual_spark.sh                  # Dual-Spark 200GbE ConnectX-7 RoCEv2 launcher
 └── src/magi2_dual_spark/
     ├── engine.py                             # Core Dual-Spark O_DIRECT + sm_121a NVFP4 + SM121 AGY-Hybrid engine
@@ -130,18 +159,21 @@ rsync -ah --info=progress2 ckpt-482b/RBA-MAGI-2-NVFP4 ckpt-482b/vae ckpt-482b/tu
   spark@<RANK1_200GBE_IP>:~/magi2-dual-spark/ckpt-482b/
 ```
 
-### 3. Run Cold End-to-End Generation (`~7.30 min` 2-slice / `~7.00 min` 1-slice)
+### 3. Run Single-Clip (`540p` ~7.3 min) or Multi-Clip Warm Batch (`720p` 3-clip showcase)
 
 ```bash
-# Recommended high-precision 2-slice mode (7.30 min cold, SSIM 0.9187)
+# Single 540p clip (7.30 min cold, 2-slice high-precision)
 RANK0_HOST=spark@<RANK0_HOST> \
 RANK1_HOST=spark@<RANK1_HOST> \
 MASTER_ADDR=<RANK0_ROCE_IP> \
-PROMPT="A cinematic tracking shot of a red fox running across fresh sparkling snow at golden sunrise, tall pine trees in the background, crisp crunching footsteps in the snow and gentle morning wind." \
+PROMPT="Your cinematic director-script prompt..." \
 bash scripts/launch_dual_spark.sh
 
-# Optional max-speed 1-slice mode (7.00 min cold, SSIM 0.9105):
-EXTRA_ARGS="--one-slice" RANK0_HOST=... RANK1_HOST=... MASTER_ADDR=... bash scripts/launch_dual_spark.sh
+# Reproduce all 3 top 720p showcase clips in one warm batch (--resident-moe-layers 10 keeps 14+ GiB RAM free)
+python3 scripts/run_dual_spark.py \
+  --batch-json scripts/showcase_720p_prompts.json \
+  --resident-moe-layers 10 \
+  --step-cache agy_hybrid
 ```
 
 ---

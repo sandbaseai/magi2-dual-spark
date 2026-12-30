@@ -181,8 +181,8 @@ def pread_odirect_full_file_streaming(
     del staging
 
 
-def encode_prompt_odirect(model_path: str, prompt: str, dev: torch.device) -> torch.Tensor:
-    """Load 55 GiB Qwen3.5-27B directly via 4-thread zero-copy O_DIRECT (~9s vs 350s) and encode prompt (~1.2s)."""
+def encode_prompts_odirect(model_path: str, prompts: list[str], dev: torch.device) -> list[torch.Tensor]:
+    """Load 55 GiB Qwen3.5-27B ONCE via 4-thread zero-copy O_DIRECT (~9s) and encode 1..N prompts."""
     from transformers import AutoConfig, AutoProcessor, Qwen3_5Model
 
     mp = Path(model_path)
@@ -216,17 +216,24 @@ def encode_prompt_odirect(model_path: str, prompt: str, dev: torch.device) -> to
     te.offload = False
     te.processor = AutoProcessor.from_pretrained(str(mp), local_files_only=True)
     te.model = model
-    emb = te.encode(prompt, []).cpu()
-    torch.cuda.synchronize(dev)
+    embs: list[torch.Tensor] = []
+    for i, prompt in enumerate(prompts):
+        emb = te.encode(prompt, []).cpu()
+        torch.cuda.synchronize(dev)
+        embs.append(emb)
     t2 = time.perf_counter()
     print_rank_0(
-        f"[Phase 1/3] O_DIRECT Qwen3.5-27B: load={t1 - t0:.2f}s | encode={t2 - t1:.2f}s | "
-        f"total={t2 - t0:.2f}s | shape={tuple(emb.shape)}"
+        f"[Phase 1/3] O_DIRECT Qwen3.5-27B ({len(prompts)} prompt(s)): load={t1 - t0:.2f}s | "
+        f"encode={t2 - t1:.2f}s | total={t2 - t0:.2f}s | shapes={[tuple(e.shape) for e in embs]}"
     )
     del te, model, mapped, sd
     gc.collect()
     torch.cuda.empty_cache()
-    return emb
+    return embs
+
+
+def encode_prompt_odirect(model_path: str, prompt: str, dev: torch.device) -> torch.Tensor:
+    return encode_prompts_odirect(model_path, [prompt], dev)[0]
 
 
 def unswizzle_scales_gpu(s_u8: torch.Tensor, N: int, K: int) -> torch.Tensor:
@@ -768,19 +775,49 @@ def main():
     p = argparse.ArgumentParser(description="Dual-Spark 482B MAGI-2 Sub-10-Min Native sm_121a NVFP4 Inference")
     p.add_argument("--config", default=os.environ.get("MAGI2_CONFIG", "third_party/RBA-MAGI-2/configs/magi2.json"))
     p.add_argument("--nvfp4-dir", default=os.environ.get("MAGI2_NVFP4_DIR", "ckpt-482b/RBA-MAGI-2-NVFP4"))
-    p.add_argument("--prompt", required=True)
+    p.add_argument("--prompt", default="", help="Single prompt string (required unless --batch-json is set)")
+    p.add_argument("--batch-json", default="", help="Optional JSON list of {prompt, resolution, aspect_ratio, fps, seconds, steps, seed, output} for warm multi-clip batch generation")
     p.add_argument("--resolution", choices=list(SIZES), default="540p")
     p.add_argument("--aspect-ratio", choices=list(ASPECT_RATIOS), default="16:9")
     p.add_argument("--fps", type=float, choices=FRAME_RATES, default=12.5)
     p.add_argument("--seconds", type=float, default=5.0)
     p.add_argument("--steps", type=int, default=16)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--resident-moe-layers", type=int, default=18)
+    p.add_argument("--resident-moe-layers", type=int, default=16)
     p.add_argument("--one-slice", action="store_true", help="Use 1-slice NVFP4 W4A4 (5.9x MoE speedup)")
     p.add_argument("--step-cache", choices=["dense", "agy_hybrid"], default="agy_hybrid")
-    p.add_argument("--cond-cache", default="", help="Optional .pt file to save/reuse Phase 1 text embedding")
-    p.add_argument("--output", required=True, help="Output MP4 path")
+    p.add_argument("--cond-cache", default="", help="Optional .pt file to save/reuse Phase 1 text embedding (single-prompt mode)")
+    p.add_argument("--output", default="", help="Output MP4 path (required unless --batch-json is set)")
     args = p.parse_args()
+
+    if args.batch_json:
+        raw_jobs = json.loads(Path(args.batch_json).read_text(encoding="utf-8"))
+        jobs = []
+        for idx_j, item in enumerate(raw_jobs):
+            jobs.append({
+                "id": item.get("id", f"clip_{idx_j:02d}"),
+                "prompt": item["prompt"],
+                "resolution": item.get("resolution", args.resolution),
+                "aspect_ratio": item.get("aspect_ratio", args.aspect_ratio),
+                "fps": float(item.get("fps", args.fps)),
+                "seconds": float(item.get("seconds", args.seconds)),
+                "steps": int(item.get("steps", args.steps)),
+                "seed": int(item.get("seed", args.seed)),
+                "output": item["output"],
+            })
+    else:
+        assert args.prompt and args.output, "Provide either --batch-json OR both --prompt and --output"
+        jobs = [{
+            "id": "single",
+            "prompt": args.prompt,
+            "resolution": args.resolution,
+            "aspect_ratio": args.aspect_ratio,
+            "fps": args.fps,
+            "seconds": args.seconds,
+            "steps": args.steps,
+            "seed": args.seed,
+            "output": args.output,
+        }]
 
     dev = parallel.init_distributed()
     ws = parallel.world_size()
@@ -792,40 +829,42 @@ def main():
     audio_stats = resolve_audio_latent_stats_path(ec, str(nvfp4_dir))
 
     t_all = time.perf_counter()
-    width, height = SIZES[args.resolution][args.aspect_ratio]
     print_rank_0(
         f"========================================================================\n"
-        f" DUAL-SPARK 482B MAGI-2 NVFP4 (O_DIRECT) | ws={ws} | {width}x{height}@{args.fps}fps {args.seconds}s\n"
-        f" steps={args.steps} | cache={args.step_cache} | one_slice={args.one_slice} | resident={args.resident_moe_layers}/36\n"
+        f" DUAL-SPARK 482B MAGI-2 NVFP4 (O_DIRECT) | ws={ws} | jobs={len(jobs)}\n"
+        f" cache={args.step_cache} | one_slice={args.one_slice} | resident={args.resident_moe_layers}/36\n"
         f"========================================================================"
     )
 
-    # Phase 1: Isolated Rank-0 Qwen3.5-27B Text Encoding (O_DIRECT 10s cold, or optional cache)
+    # Phase 1: Isolated Rank-0 Qwen3.5-27B Text Encoding (loads 55 GiB ONCE for all jobs!)
     t_p1 = time.perf_counter()
-    cond = None
+    conds = None
     if parallel.is_main():
-        if args.cond_cache and Path(args.cond_cache).is_file():
-            cond = torch.load(args.cond_cache, map_location="cpu", weights_only=True)
+        if len(jobs) == 1 and args.cond_cache and Path(args.cond_cache).is_file():
+            conds = [torch.load(args.cond_cache, map_location="cpu", weights_only=True)]
             print_rank_0(f"[Phase 1/3] Loaded cached Qwen3.5 condition from {args.cond_cache} in {time.perf_counter()-t_p1:.2f}s")
         else:
-            print_rank_0("[Phase 1/3] Encoding prompt with O_DIRECT Qwen3.5-27B (55 GiB)...")
-            text_emb = encode_prompt_odirect(ec.txt_model_path, args.prompt, dev)
-            cond = {
-                "text": text_emb,
-                "first_frame": None,
-                "ref_audios": [],
-                "ref_images": [],
-                "ref_videos": [],
-                "audio_parents": [],
-            }
-            if args.cond_cache:
+            print_rank_0(f"[Phase 1/3] Encoding {len(jobs)} prompt(s) with O_DIRECT Qwen3.5-27B (55 GiB)...")
+            embs = encode_prompts_odirect(ec.txt_model_path, [j["prompt"] for j in jobs], dev)
+            conds = [
+                {
+                    "text": emb,
+                    "first_frame": None,
+                    "ref_audios": [],
+                    "ref_images": [],
+                    "ref_videos": [],
+                    "audio_parents": [],
+                }
+                for emb in embs
+            ]
+            if len(jobs) == 1 and args.cond_cache:
                 Path(args.cond_cache).parent.mkdir(parents=True, exist_ok=True)
-                torch.save(cond, args.cond_cache)
-    cond = parallel.broadcast_object(cond)
+                torch.save(conds[0], args.cond_cache)
+    conds = parallel.broadcast_object(conds)
     parallel.barrier()
     p1_s = time.perf_counter() - t_p1
 
-    # Phase 2: Dual-Spark 482B Native sm_121a NVFP4 Transformer + Denoising
+    # Phase 2: Load 482B Transformer ONCE and denoise all jobs back-to-back while warm
     t_p2_load = time.perf_counter()
     engine = DualSparkNVFP4Engine(
         config,
@@ -838,97 +877,139 @@ def main():
     p2_load_s = time.perf_counter() - t_p2_load
     print_mem_info_rank_0("[Phase 2/3] Transformer loaded")
 
-    T, A = latent_lengths(args.seconds, args.fps, ec.vae_stride[0])
-    grid = (T, height // ec.vae_stride[1], width // ec.vae_stride[2])
-    refs = References(audios=[], images=[], videos=[], audio_parents=[])
-    seq = Sequence(
-        ec.data_proxy_config,
-        grid=grid,
-        fps=args.fps,
-        stride=ec.vae_stride[0],
-        audio_len=A,
-        text=cond["text"].to(dev),
-        refs=refs,
-        device=dev,
-    )
-    print_rank_0(f"[Phase 2/3] Denoising {args.steps} steps ({seq.valid} valid / {seq.total} total tokens, V={seq.V}, A={seq.A})...")
-
     orig_fwd = engine.model.forward
-    step_times: list[float] = []
-    step_counter = [0]
+    latents_out: list[tuple[Optional[torch.Tensor], Optional[torch.Tensor], float, list[float]]] = []
 
-    def _timed_forward(*fargs, **fkwargs):
-        torch.cuda.synchronize(dev)
-        engine.prof["nvme_wait_s"] = 0.0
-        engine.prof["moe_s"] = 0.0
-        ts = time.perf_counter()
-        out = orig_fwd(*fargs, **fkwargs)
-        torch.cuda.synchronize(dev)
-        dt = time.perf_counter() - ts
-        step_counter[0] += 1
-        step_times.append(dt)
+    for j_idx, (job, cond) in enumerate(zip(jobs, conds)):
+        width, height = SIZES[job["resolution"]][job["aspect_ratio"]]
+        T, A = latent_lengths(job["seconds"], job["fps"], ec.vae_stride[0])
+        grid = (T, height // ec.vae_stride[1], width // ec.vae_stride[2])
+        refs = References(audios=[], images=[], videos=[], audio_parents=[])
+        seq = Sequence(
+            ec.data_proxy_config,
+            grid=grid,
+            fps=job["fps"],
+            stride=ec.vae_stride[0],
+            audio_len=A,
+            text=cond["text"].to(dev),
+            refs=refs,
+            device=dev,
+        )
+        steps = job["steps"]
         print_rank_0(
-            f"  -> step {step_counter[0]:2d}/{args.steps} finished in {dt:6.2f}s "
-            f"(moe={engine.prof['moe_s']:5.1f}s, nvme_wait={engine.prof['nvme_wait_s']:4.1f}s, "
-            f"cumul={sum(step_times):6.1f}s)"
+            f"\n[Phase 2/3] Job {j_idx + 1}/{len(jobs)} ({job['id']}): {width}x{height}@{job['fps']}fps "
+            f"{job['seconds']}s | {steps} steps ({seq.valid} valid tokens, V={seq.V}, A={seq.A})..."
         )
-        return out
 
-    engine.model.forward = _timed_forward  # type: ignore[method-assign]
+        step_times: list[float] = []
+        step_counter = [0]
 
-    t_denoise = time.perf_counter()
-    v_noise = sample_noise((1, ec.z_dim, *grid), seed=args.seed, stream="base_video", device=dev)[0]
-    a_noise = sample_noise((1, A, 64), seed=args.seed, stream="base_audio", device=dev)[0]
+        def _timed_forward(*fargs, **fkwargs):
+            torch.cuda.synchronize(dev)
+            engine.prof["nvme_wait_s"] = 0.0
+            engine.prof["moe_s"] = 0.0
+            ts = time.perf_counter()
+            out = orig_fwd(*fargs, **fkwargs)
+            torch.cuda.synchronize(dev)
+            dt = time.perf_counter() - ts
+            step_counter[0] += 1
+            step_times.append(dt)
+            print_rank_0(
+                f"  -> [{job['id']}] step {step_counter[0]:2d}/{steps} finished in {dt:6.2f}s "
+                f"(moe={engine.prof['moe_s']:5.1f}s, nvme_wait={engine.prof['nvme_wait_s']:4.1f}s, "
+                f"cumul={sum(step_times):6.1f}s)"
+            )
+            return out
 
-    if args.step_cache == "agy_hybrid" and ws >= 2:
-        if args.steps == 16:
-            skip_steps = (5, 6, 8, 9, 10, 12, 13, 14)
-        elif args.steps == 12:
-            skip_steps = (4, 5, 7, 8, 9, 10)
+        engine.model.forward = _timed_forward  # type: ignore[method-assign]
+
+        t_denoise = time.perf_counter()
+        v_noise = sample_noise((1, ec.z_dim, *grid), seed=job["seed"], stream="base_video", device=dev)[0]
+        a_noise = sample_noise((1, A, 64), seed=job["seed"], stream="base_audio", device=dev)[0]
+
+        if args.step_cache == "agy_hybrid" and ws >= 2:
+            if steps == 16:
+                skip_steps = (5, 6, 8, 9, 10, 12, 13, 14)
+            elif steps == 12:
+                skip_steps = (4, 5, 7, 8, 9, 10)
+            else:
+                skip_steps = tuple(i for i in range(3, steps - 1) if i % 2 == 1)
+            print_rank_0(f"[Phase 2/3] Enabling SM121 AGY-Hybrid ShardedKV: skip={skip_steps}")
+            ctx_mgr = sm121_agy_hybrid_cached(engine.model, seq, steps, skip_steps, video_shift=float(ec.shift))
         else:
-            skip_steps = tuple(i for i in range(3, args.steps - 1) if i % 2 == 1)
-        print_rank_0(f"[Phase 2/3] Enabling SM121 AGY-Hybrid ShardedKV: skip={skip_steps}")
-        ctx_mgr = sm121_agy_hybrid_cached(engine.model, seq, args.steps, skip_steps, video_shift=float(ec.shift))
-    else:
-        ctx_mgr = nullcontext()
+            ctx_mgr = nullcontext()
 
-    with torch.no_grad(), ctx_mgr:
-        video, audio = denoise(
-            engine.model,
-            seq,
-            video=v_noise,
-            audio=a_noise,
-            first_frame=None,
-            steps=args.steps,
-            video_shift=ec.shift,
-            audio_shift=ec.audio_shift,
-        )
-    parallel.barrier()
-    denoise_s = time.perf_counter() - t_denoise
-    v_cpu = video.cpu() if parallel.is_main() else None
-    a_cpu = audio.cpu() if parallel.is_main() else None
-    del video, audio, seq
+        with torch.no_grad(), ctx_mgr:
+            video, audio = denoise(
+                engine.model,
+                seq,
+                video=v_noise,
+                audio=a_noise,
+                first_frame=None,
+                steps=steps,
+                video_shift=ec.shift,
+                audio_shift=ec.audio_shift,
+            )
+        parallel.barrier()
+        denoise_s = time.perf_counter() - t_denoise
+        v_cpu = video.cpu() if parallel.is_main() else None
+        a_cpu = audio.cpu() if parallel.is_main() else None
+        latents_out.append((v_cpu, a_cpu, denoise_s, step_times))
+        del video, audio, seq, v_noise, a_noise
+        gc.collect()
+        torch.cuda.empty_cache()
+
     engine.close()
     parallel.barrier()
 
-    # Phase 3: Rank-0 TurboVAED + EAR_VAE decode & save MP4 (exact single_pro6000.py postprocess)
+    # Phase 3: Rank-0 TurboVAED + EAR_VAE decode & save all MP4s (loads VAEs ONCE!)
     t_p3 = time.perf_counter()
     if parallel.is_main():
-        print_rank_0(f"[Phase 3/3] Decoding video & 44.1kHz stereo audio -> {args.output}")
         turbo = get_turbo_vaed(ec.turbo_vae_model_path, dev, torch.bfloat16)
         avae = AudioVAE(ec.audio_vae_model_path, audio_stats, dev)
-        with torch.no_grad():
-            vid = turbo.decode(v_cpu[None].to(dev, torch.bfloat16))[0]
-            chunks = []
-            for start in range(0, vid.shape[1], 16):
-                c = vid[:, start : start + 16].float().mul(0.5).add(0.5).clamp(0, 1).mul(255)
-                chunks.append(c.permute(1, 2, 3, 0).to(torch.uint8).cpu())
-            tail = tail_frames(args.fps)
-            frames = torch.cat(chunks + [chunks[-1][-1:]] * tail).numpy()
-            waveform = avae.decode(a_cpu.to(dev)).T.float().cpu().numpy()
-        Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-        save_video(args.output, frames, args.fps, waveform, avae.sample_rate)
-        del turbo, avae, vid, chunks, frames, waveform
+        for job, (v_cpu, a_cpu, denoise_s, step_times) in zip(jobs, latents_out):
+            t_dec = time.perf_counter()
+            print_rank_0(f"[Phase 3/3] Decoding ({job['id']}) video & 44.1kHz stereo audio -> {job['output']}")
+            with torch.no_grad():
+                vid = turbo.decode(v_cpu[None].to(dev, torch.bfloat16))[0]
+                chunks = []
+                for start in range(0, vid.shape[1], 16):
+                    c = vid[:, start : start + 16].float().mul(0.5).add(0.5).clamp(0, 1).mul(255)
+                    chunks.append(c.permute(1, 2, 3, 0).to(torch.uint8).cpu())
+                tail = tail_frames(job["fps"])
+                frames = torch.cat(chunks + [chunks[-1][-1:]] * tail).numpy()
+                waveform = avae.decode(a_cpu.to(dev)).T.float().cpu().numpy()
+            Path(job["output"]).parent.mkdir(parents=True, exist_ok=True)
+            save_video(job["output"], frames, job["fps"], waveform, avae.sample_rate)
+            dec_s = time.perf_counter() - t_dec
+            width, height = SIZES[job["resolution"]][job["aspect_ratio"]]
+            summary = {
+                "id": job["id"],
+                "ws": ws,
+                "resolution": f"{width}x{height}",
+                "fps": job["fps"],
+                "seconds": job["seconds"],
+                "steps": job["steps"],
+                "seed": job["seed"],
+                "step_cache": args.step_cache,
+                "one_slice": args.one_slice,
+                "resident_moe_layers": args.resident_moe_layers,
+                "phase1_encode_s": round(p1_s, 2),
+                "phase2_load_s": round(p2_load_s, 2),
+                "phase2_denoise_s": round(denoise_s, 2),
+                "avg_step_s": round(denoise_s / max(job["steps"], 1), 2),
+                "step_times_s": [round(x, 2) for x in step_times],
+                "phase3_decode_s": round(dec_s, 2),
+                "output": job["output"],
+            }
+            Path(job["output"]).with_suffix(".json").write_text(json.dumps(summary, indent=2) + "\n")
+            print_rank_0(
+                f"  -> Saved {job['output']} | denoise={denoise_s/60:.2f}m ({denoise_s/job['steps']:.1f}s/step) | decode={dec_s:.1f}s"
+            )
+            del vid, chunks, frames, waveform
+            gc.collect()
+            torch.cuda.empty_cache()
+        del turbo, avae
         gc.collect()
         torch.cuda.empty_cache()
     parallel.barrier()
@@ -936,36 +1017,13 @@ def main():
     total_s = time.perf_counter() - t_all
 
     if parallel.is_main():
-        summary = {
-            "ws": ws,
-            "resolution": f"{width}x{height}",
-            "fps": args.fps,
-            "seconds": args.seconds,
-            "steps": args.steps,
-            "step_cache": args.step_cache,
-            "one_slice": args.one_slice,
-            "resident_moe_layers": args.resident_moe_layers,
-            "phase1_encode_s": round(p1_s, 2),
-            "phase2_load_s": round(p2_load_s, 2),
-            "phase2_denoise_s": round(denoise_s, 2),
-            "avg_step_s": round(denoise_s / max(args.steps, 1), 2),
-            "step_times_s": [round(x, 2) for x in step_times],
-            "phase3_decode_s": round(p3_s, 2),
-            "total_cold_s": round(total_s, 2),
-            "total_warm_s": round(p1_s + denoise_s + p3_s, 2),
-            "output": args.output,
-        }
-        Path(args.output).with_suffix(".json").write_text(json.dumps(summary, indent=2))
         print_rank_0(
-            f"\n==================== SUMMARY ====================\n"
+            f"\n==================== BATCH SUMMARY ({len(jobs)} clip(s)) ====================\n"
             f"  Phase 1 (Encode):   {p1_s:6.1f}s\n"
             f"  Phase 2 (Load):     {p2_load_s:6.1f}s\n"
-            f"  Phase 2 (Denoise):  {denoise_s:6.1f}s ({denoise_s/60:.2f} min | avg {denoise_s/args.steps:.1f}s/step)\n"
             f"  Phase 3 (Decode):   {p3_s:6.1f}s\n"
-            f"  TOTAL (Warm):       {(p1_s+denoise_s+p3_s)/60:6.2f} min ({p1_s+denoise_s+p3_s:.1f}s)\n"
-            f"  TOTAL (Cold):       {total_s/60:6.2f} min ({total_s:.1f}s)\n"
-            f"  Saved: {args.output}\n"
-            f"================================================="
+            f"  TOTAL WALL TIME:    {total_s/60:6.2f} min ({total_s:.1f}s)\n"
+            f"=================================================================="
         )
     if dist.is_initialized():
         dist.destroy_process_group()
