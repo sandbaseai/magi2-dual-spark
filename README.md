@@ -81,8 +81,9 @@ Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LP
 | **`v2b` Max-Speed** (`--one-slice`) | **`540p` (`896×512`) · `5.2s`** | **15.3s** | **17.7s** | **373.8s** (**6.23m**, `23.4s/step`) | **12.7s** | **7.00 min** | **6.70 min** | **`9.69×`** | **SSIM `0.9105` / PSNR `26.94 dB`** (`90.5 GB` alloc) |
 | **`v2c` 720p 6.0s** (`resident=8–10/36`) | **`720p` (`1280×720`) · `6.0s`** (`72,547` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **996.6–1,001s** (**16.6m**, `62.3s/step`) | **13.5–14.0s** | **~17.3 min** | **16.8 min** | — | **`63.5–70.3 GB` alloc, `Swap: 0B`** |
 | **`v2c` 720p 8.0s** (`resident=8/36`) | **`720p` (`1280×720`) · `8.0s`** (`94,302` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **1,433.7s** (**23.9m**, `89.6s/step`) | **19.5s** | **~24.7 min** | **24.2 min** | — | **`119/121 GiB` peak, `Swap: 0B`, zero OOM** |
+| **`v2c` 540p 20.2s** (`resident=2/36`) | **`540p` (`896×512`) · `20.2s`** (`116,247` tok, 4 cuts) | **18.0s** | **14.3s** | **1,821.1s** (**30.4m**, `113.8s/step`) | **17.4s** | **31.18 min** | **30.6 min** | — | **`~97/121 GiB` peak, `Swap: 0B`** *(beats `resident=6` `35.33m` by avoiding >112 GiB compaction cliff)* |
 
-- Raw per-step timing telemetry is archived in [`benchmarks/`](benchmarks/).
+- Full benchmark report & unified-memory cliff analysis: [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) (raw per-step JSONs in [`benchmarks/`](benchmarks/)).
 
 ---
 
@@ -176,6 +177,15 @@ python3 scripts/run_dual_spark.py \
   --resident-moe-layers 10 \
   --step-cache agy_hybrid
 ```
+
+---
+
+## ComfyUI Cinema Studio Integration (`540p → 1080p @ 25fps`)
+
+Want a visual node-based cinema workshop on top of `magi2-dual-spark` (plus one-click fallback to SandBase Cloud API for single-GPU or zero-GPU users)? Use our companion ComfyUI plugin: **[`sandbaseai/ComfyUI-SandBase`](https://github.com/sandbaseai/ComfyUI-SandBase)**.
+
+- **End-to-End Local Workflow**: `SandBaseDirectorPrompt` → `SandBaseMAGI2Generate` (automatically flushes ComfyUI VRAM and invokes `magi2-dual-spark` over 200GbE RoCEv2 with auto-safe `resident_moe_layers`) → **SeedVR2 3B FP8 (`1080p` tiled VAE)** → **RIFE 4.7 (`25fps`)** → **`SandBaseSaveCinemaMP4`** (preserving 44.1 kHz stereo lip-sync audio).
+- **Verified Timing**: Upscaling + interpolating a full `20.2s` `540p 12.5fps` clip to `1890×1080 @ 25fps` takes `21m 53s` (`~5.4 min` for a 5s clip) at `32 / 121 GiB` peak RAM on a single DGX Spark.
 
 ---
 
