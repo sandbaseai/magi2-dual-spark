@@ -27,16 +27,27 @@ def flash_attn_func(
     qt = q.transpose(1, 2)
     kt = k.transpose(1, 2)
     vt = v.transpose(1, 2)
-    enable_gqa = qt.shape[1] != kt.shape[1]
-    out = F.scaled_dot_product_attention(
-        qt,
-        kt,
-        vt,
-        dropout_p=dropout_p,
-        is_causal=causal,
-        scale=softmax_scale,
-        enable_gqa=enable_gqa,
-    ).transpose(1, 2)
+    needs_gqa = qt.shape[1] != kt.shape[1]
+    if needs_gqa:
+        try:
+            out = F.scaled_dot_product_attention(
+                qt, kt, vt, dropout_p=dropout_p, is_causal=causal, scale=softmax_scale, enable_gqa=True
+            )
+        except TypeError:
+            repeat = qt.shape[1] // kt.shape[1]
+            out = F.scaled_dot_product_attention(
+                qt,
+                kt.repeat_interleave(repeat, dim=1),
+                vt.repeat_interleave(repeat, dim=1),
+                dropout_p=dropout_p,
+                is_causal=causal,
+                scale=softmax_scale,
+            )
+    else:
+        out = F.scaled_dot_product_attention(
+            qt, kt, vt, dropout_p=dropout_p, is_causal=causal, scale=softmax_scale
+        )
+    out = out.transpose(1, 2)
     if return_attn_probs:
         return out, None, None
     return out

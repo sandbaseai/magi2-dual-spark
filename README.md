@@ -48,6 +48,16 @@ All three clips below were generated in a **single warm `--batch-json` run** on 
   </tr>
 </table>
 
+### 4. Continuous 20.2s 4-Cut Tokyo Rain Cinema (`540p · 20.2s`, `116K` Tokens, Zero Swap)
+
+<div align="center">
+
+![20.2s 4-Cut Tokyo Rain Cinema Preview](assets/01_neon_rain_tokyo_20s_v2_540p.gif)
+
+<sub>Single-pass **20.24s** continuous generation (`896×512 @ 12.5fps`, `253` frames, `116,168–116,283` tokens, **4 hard cuts**, 44.1 kHz stereo rain foley &amp; lip-sync) on `2× DGX Spark` with zero character drift and `0B` swap (`31.18 min` denoise at optimal `resident=2/36`, prompt in [`scripts/neon_rain_20s_v2_prompt.json`](scripts/neon_rain_20s_v2_prompt.json); full MP4 scheduled for the `v1.0.0` Release).</sub>
+
+</div>
+
 <div align="center">
 
 | More Media &amp; Technical Videos | Description |
@@ -81,9 +91,14 @@ Measured end-to-end on **`2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB unified LP
 | **`v2b` Max-Speed** (`--one-slice`) | **`540p` (`896×512`) · `5.2s`** | **15.3s** | **17.7s** | **373.8s** (**6.23m**, `23.4s/step`) | **12.7s** | **7.00 min** | **6.70 min** | **`9.69×`** | **SSIM `0.9105` / PSNR `26.94 dB`** (`90.5 GB` alloc) |
 | **`v2c` 720p 6.0s** (`resident=8–10/36`) | **`720p` (`1280×720`) · `6.0s`** (`72,547` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **996.6–1,001s** (**16.6m**, `62.3s/step`) | **13.5–14.0s** | **~17.3 min** | **16.8 min** | — | **`63.5–70.3 GB` alloc, `Swap: 0B`** |
 | **`v2c` 720p 8.0s** (`resident=8/36`) | **`720p` (`1280×720`) · `8.0s`** (`94,302` tok) | **15.8s** *(batch)* | **13.1s** *(once)* | **1,433.7s** (**23.9m**, `89.6s/step`) | **19.5s** | **~24.7 min** | **24.2 min** | — | **`119/121 GiB` peak, `Swap: 0B`, zero OOM** |
-| **`v2c` 540p 20.2s** (`resident=2/36`) | **`540p` (`896×512`) · `20.2s`** (`116,247` tok, 4 cuts) | **18.0s** | **14.3s** | **1,821.1s** (**30.4m**, `113.8s/step`) | **17.4s** | **31.18 min** | **30.6 min** | — | **`~97/121 GiB` peak, `Swap: 0B`** *(beats `resident=6` `35.33m` by avoiding >112 GiB compaction cliff)* |
+| **`v2c` 540p 20.2s** (`resident=2/36`) | **`540p` (`896×512`) · `20.2s`** (`116,168` tok, 4 cuts) | **16.6s** | **9.8s** | **1,870.5s** (**31.18m**, `116.9s/step`) | **24.6s** | **32.03 min** | **31.86 min** | — | **`~97/121 GiB` peak, `Swap: 0B`** *(beats `resident=6` `35.33m` denoise by avoiding >112 GiB compaction cliff)* |
 
-- Full benchmark report & unified-memory cliff analysis: [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) (raw per-step JSONs in [`benchmarks/`](benchmarks/)).
+- Full benchmark report & unified-memory cliff analysis: [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) (verbatim per-step JSONs in [`benchmarks/`](benchmarks/)).
+- Verify every figure in the tables above in 1 second **without a GPU or model weights**:
+  ```bash
+  python3 scripts/verify_benchmarks.py
+  python3 -m unittest discover -s tests -v
+  ```
 
 ---
 
@@ -186,6 +201,21 @@ Want a visual node-based cinema workshop on top of `magi2-dual-spark` (plus one-
 
 - **End-to-End Local Workflow**: `SandBaseDirectorPrompt` → `SandBaseMAGI2Generate` (automatically flushes ComfyUI VRAM and invokes `magi2-dual-spark` over 200GbE RoCEv2 with auto-safe `resident_moe_layers`) → **SeedVR2 3B FP8 (`1080p` tiled VAE)** → **RIFE 4.7 (`25fps`)** → **`SandBaseSaveCinemaMP4`** (preserving 44.1 kHz stereo lip-sync audio).
 - **Verified Timing**: Upscaling + interpolating a full `20.2s` `540p 12.5fps` clip to `1890×1080 @ 25fps` takes `21m 53s` (`~5.4 min` for a 5s clip) at `32 / 121 GiB` peak RAM on a single DGX Spark.
+
+---
+
+## Scope, Tested Matrix & Known Limits
+
+We publish what has been measured end-to-end on bare metal alongside what remains untested so you know the exact envelope before deploying:
+
+| Area | Status | Details & Caveats |
+|---|---|---|
+| **Hardware & Interconnect** | **Verified** | `2× NVIDIA DGX Spark (GB10 sm_121a, 121 GiB each)` linked via 0.5m QSFP56 200GbE ConnectX-7 passive DAC (Dual-Rail RoCEv2). Not yet tested on Ethernet-only links without RDMA or on external third-party machines. |
+| **Resolutions & Durations** | **Verified** | `540p` (`5.2s` at `7.00–7.30 min`, `20.2s` at `31.18 min` denoise) and `720p` (`6.0s` at `16.6 min`, `8.0s` at `23.9 min`), all at `12.5fps` + 44.1 kHz stereo audio. Native `25fps` direct diffusion has not been benchmarked (use post-processing RIFE `2×` for `25fps`). |
+| **Visual Parity (`v2c` vs `v1`)** | **Verified** | Audited on `540p 5.2s` (`seed=42`): `SSIM = 0.9187`, `PSNR = 26.96 dB` (`v2c` 2-slice) vs `v1` BF16 dense baseline. Long `20.2s` clips were not re-run on the 67-min `v1` baseline. |
+| **Security & Upstream Rebase** | **Pending GB10 Re-Smoke** | `requirements.txt` & `setup_gb10_env.sh` were upgraded to `transformers>=5.25.0` (fixing `CVE-2026-145808`) and `patches/rba-magi2-sm121a.patch` was rebased onto pinned upstream `RBA-MAGI-2 @ 5243c52`. Forward/reverse patch application and imports passed on CPU; final 5-min GB10 `sm_121a` compile smoke test is queued for `v1.0.0`. |
+| **GB10 Unified-Memory Guardrail** | **Known Limit** | Exceeding ~`112 GiB` peak on a 121 GiB GB10 node triggers Linux memory compaction and slows late denoising steps by +35% (`resident=6` is 4.15 min slower than `resident=2` on 20s 540p). Keep ≥ `15–20 GiB` free headroom and run under a cgroup with `MemorySwapMax=0` (and keep non-GPU UIs off the Spark nodes). |
+| **Where Other Setups Win** | **Trade-off** | Multi-GPU datacenter nodes (`8× RTX PRO 6000` / `B200`) keep all 40 layers resident with zero NVMe streaming and are faster per step. This engine specifically targets running **full, unpruned 482B NVFP4** on two desktop GB10 boxes. |
 
 ---
 
