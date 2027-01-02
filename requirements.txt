@@ -1,13 +1,15 @@
 # Companion dependencies for Dual-Spark 482B MAGI-2 NVFP4 (installed on top of PyTorch >= 2.10+cu130)
-transformers==5.17.0
-huggingface-hub==1.33.0
+transformers>=5.25.0,<6.0
+huggingface-hub>=2.4.0,<3.0
+tokenizers>=0.23.1,<0.24.0
+httpx2>=2.0.0,<3.0
 fla-core==0.6.2
 flash-linear-attention==0.6.2
 diffusers>=0.38.0
 soundfile>=0.13.0
 imageio>=2.37.0
 imageio-ffmpeg>=0.6.0
-safetensors>=0.5.0
+safetensors>=0.8.0
 pillow>=10.0.0
 numpy>=1.26.0
 ninja>=1.11.0
