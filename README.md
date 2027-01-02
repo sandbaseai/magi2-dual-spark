@@ -182,7 +182,7 @@ python3 scripts/run_dual_spark.py \
 
 ## ComfyUI Cinema Studio Integration (`540p → 1080p @ 25fps`)
 
-Want a visual node-based cinema workshop on top of `magi2-dual-spark` (plus one-click fallback to SandBase Cloud API for single-GPU or zero-GPU users)? Use our companion ComfyUI plugin: **[`sandbaseai/ComfyUI-SandBase`](https://github.com/sandbaseai/ComfyUI-SandBase)**.
+Want a visual node-based cinema workshop on top of `magi2-dual-spark` (plus one-click fallback to SandBase Cloud API for single-GPU or zero-GPU users)? Our companion ComfyUI plugin `sandbaseai/ComfyUI-SandBase` *(releasing soon)* wraps this engine directly into ComfyUI:
 
 - **End-to-End Local Workflow**: `SandBaseDirectorPrompt` → `SandBaseMAGI2Generate` (automatically flushes ComfyUI VRAM and invokes `magi2-dual-spark` over 200GbE RoCEv2 with auto-safe `resident_moe_layers`) → **SeedVR2 3B FP8 (`1080p` tiled VAE)** → **RIFE 4.7 (`25fps`)** → **`SandBaseSaveCinemaMP4`** (preserving 44.1 kHz stereo lip-sync audio).
 - **Verified Timing**: Upscaling + interpolating a full `20.2s` `540p 12.5fps` clip to `1890×1080 @ 25fps` takes `21m 53s` (`~5.4 min` for a 5s clip) at `32 / 121 GiB` peak RAM on a single DGX Spark.
